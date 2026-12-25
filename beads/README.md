@@ -15,7 +15,7 @@ So far it has been tested on one module. Both versions are on the [release page]
   - **Ducking** (version 2). The tail dips while the input is loud and comes back when it gets quiet.
   - **Half rate** (version 2). At the 48 kHz qualities the reverb runs at 24 kHz, between halfband filters, and keeps everything up to about 10 kHz. TONE stops brightening at about 70%.
   - **REVERB fully down** skips the reverb once its tail has faded.
-- **Up to 28 grains at the top quality** (version 2), instead of 32. Beads has no room for 32 grains at 48 kHz plus this reverb: with big, dense grains the audio crackled. New grains take over the oldest one, as on stock Beads, only sooner. The other qualities keep 32.
+- **32 grains at every quality, as on stock Beads.** Version 2 had to stop at 28 at the top quality to make room for the reverb. The grains are now computed with the processor's 16-bit instructions there, in about half the time ([`dsp/grain_kernel.h`](dsp/grain_kernel.h)). They sound the same.
 - **A clearer delay mode** (version 2): TIME sets the delay time, DENSITY picks a pattern of taps, and the SEED light flashes on every repeat. See below.
 - **Synth mode is removed.** With nothing patched into the inputs, Beads no longer switches to its wavetable synth. This frees flash and CPU time for the reverb.
 - **Everything else is stock.** That covers the grains' sound, looper, CV, calibration and the saved buffer.
@@ -94,8 +94,9 @@ make -f beads/makefile wav_check
 - The encoder, [`tools/qpsk_encoder.py`](tools/qpsk_encoder.py), is a Python 3 port of Mutable Instruments' encoder. The original needs Python 2 and numpy.
 - [`test/render_reverb.sh`](test/render_reverb.sh) renders the reverb on a computer and measures decay times and levels against the stock reverb.
 - Build options, set with `PROJECT_CONFIGURATION` (for example `PROJECT_CONFIGURATION=-DCPU_METER`). The makefile doesn't track them, so run `make -f beads/makefile clean` when you change them.
-  - `-DCPU_METER`: test builds. The three ASSIGN LEDs show the peak load of the audio processing, from 70% (all off) to 100% (all on), 10% per LED. All three blink for a second after a block ran late, which is what a crackle is.
-  - `-DBEADS_TOP_QUALITY_VOICES=n`: the number of grains at the top quality, 28 by default. On the test module 28 never ran late and 32 did.
+  - `-DCPU_METER`: test builds. The three ASSIGN LEDs show the peak load of the audio processing, from 40% (all off) to 100% (all on), 20% per LED. All three blink for a second after a block ran late, which is what a crackle is.
+  - `-DBEADS_TOP_QUALITY_VOICES=n`: the number of grains at the top quality, 32 by default.
+  - `-DBEADS_SAMPLE_MAJOR_GRAINS`: renders the grains with the stock code at the top quality too. [`test/test_grain_segments.sh`](test/test_grain_segments.sh) compares the two.
   - `-DBEADS_ITCM`: runs the audio code from the H7's ITCM. Experimental: the one build that tried it didn't start. Recovery is through the audio bootloader, as above.
   - `-DBEADS_WARM_CACHES`: leaves out the dummy grain player that stock Beads runs between audio blocks. Measurement only.
 - With an ST-Link on the SWD header:

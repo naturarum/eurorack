@@ -268,6 +268,38 @@ class GranularProcessor {
     }
   }
 
+  // Renders the grains for the current sample, which has just been written
+  // to the delay line. A stretch of samples ends before the next new grain,
+  // at a change of the FREEZE state, or with the block. On its first sample,
+  // most of the grains render the whole stretch at once.
+  template<typename DelayLineType>
+  inline void RenderGrains(
+      const DelayLineType* delay_line,
+      const TriggerGenerator::Output* triggers,
+      const bool* freeze,
+      const Parameters& parameters,
+      FloatFrame* out,
+      size_t samples_after,
+      int* segment_remaining) {
+    if (*segment_remaining == 0) {
+      int n = 1;
+      while (size_t(n) <= samples_after &&
+             !triggers[n].trigger &&
+             freeze[n] == freeze[0]) {
+        ++n;
+      }
+      for (int i = 0; i < n; ++i) {
+        out[i].l = 0.0f;
+        out[i].r = 0.0f;
+      }
+      granular_player_.BeginSegment(
+          delay_line, *triggers, parameters, out, n);
+      *segment_remaining = n;
+    }
+    granular_player_.RenderLive(delay_line, out);
+    --*segment_remaining;
+  }
+
   inline void ProcessInternal(
       const TriggerGenerator::Output* triggers,
       const DelayController::Output* taps,
@@ -299,6 +331,17 @@ class GranularProcessor {
     const float lp_coefficient = lp_coefficients[resolution];
     const float soft_limit_gain = soft_limit_gains[resolution];
     
+#ifdef BEADS_SAMPLE_MAJOR_GRAINS
+    // The stock way: all the grains, one sample at a time.
+    const bool segmented = false;
+#else
+    // Top quality, granular mode: the grains are rendered a stretch of samples
+    // at a time. The other qualities have time to spare.
+    const bool segmented = resolution == RESOLUTION_16_BIT && \
+        triggers && !taps;
+#endif  // BEADS_SAMPLE_MAJOR_GRAINS
+    int segment_remaining = 0;
+    
     while (size--) {
       const float feedback = feedback_modulation.Next();
       FloatFrame input = *in;
@@ -319,8 +362,10 @@ class GranularProcessor {
         s = input + feedback * (s - input);
       }
 
-      out->l = 0.0f;
-      out->r = 0.0f;
+      if (!segmented) {
+        out->l = 0.0f;
+        out->r = 0.0f;
+      }
       // In delay mode, the taps choose what feeds back. In granular mode,
       // the whole output does.
       FloatFrame feedback_source;
@@ -328,7 +373,11 @@ class GranularProcessor {
       feedback_source.r = 0.0f;
       if (mono) {
         mono_delay_line_.Write(s, *freeze);
-        if (triggers) {
+        if (segmented) {
+          RenderGrains(
+              &mono_delay_line_, triggers, freeze, parameters, out, size,
+              &segment_remaining);
+        } else if (triggers) {
           granular_player_.Render(
               &mono_delay_line_,
               *triggers,
@@ -346,7 +395,11 @@ class GranularProcessor {
         }
       } else {
         stereo_delay_line_.Write(s, *freeze);
-        if (triggers) {
+        if (segmented) {
+          RenderGrains(
+              &stereo_delay_line_, triggers, freeze, parameters, out, size,
+              &segment_remaining);
+        } else if (triggers) {
           granular_player_.Render(
               &stereo_delay_line_,
               *triggers,

@@ -333,7 +333,7 @@ void Ui::UpdateLeds() {
         
 #ifdef CPU_METER
         // Beta builds: the peak load of the audio interrupt as a bar on the
-        // three ASSIGN LEDs, from 70% (all off) to 100% (all on), 10% per
+        // three ASSIGN LEDs, from 40% (all off) to 100% (all on), 20% per
         // LED. All three blink for a second after the budget was exceeded.
         if (cpu_overrun_) {
           const uint8_t blink = (system_clock.milliseconds() & 64) ? 255 : 0;
@@ -342,7 +342,7 @@ void Ui::UpdateLeds() {
           }
         } else {
           for (int i = 0; i < 3; ++i) {
-            float level = (cpu_load_ - 0.7f - 0.1f * float(i)) * 10.0f;
+            float level = (cpu_load_ - 0.4f - 0.2f * float(i)) * 5.0f;
             CONSTRAIN(level, 0.0f, 1.0f);
             leds_.set(Led(LED_ASSIGN_1 + i), uint8_t(level * 255.0f));
           }

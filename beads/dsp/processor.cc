@@ -40,12 +40,12 @@ const float kDelayModeFadeTime = 0.75f;  // seconds
 using namespace std;
 using namespace stmlib;
 
-// The top quality is the only one that runs its grains at 48 kHz. With
-// 32 grains it leaves almost no time for the reverb, and long dense grains
-// with the reverb up overran the audio interrupt. With fewer voices, new
-// grains steal the oldest ones a little sooner, as the scheduler always does.
+// The top quality is the only one that runs its grains at 48 kHz. 32 grains
+// and the reverb only fit thanks to the fast code in grain_kernel.h. With
+// fewer voices, new grains steal the oldest ones a little sooner, as the
+// scheduler always does.
 #ifndef BEADS_TOP_QUALITY_VOICES
-#define BEADS_TOP_QUALITY_VOICES 28
+#define BEADS_TOP_QUALITY_VOICES 32
 #endif  // BEADS_TOP_QUALITY_VOICES
 
 void Processor::Init(

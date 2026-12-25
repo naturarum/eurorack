@@ -63,6 +63,26 @@ class VoiceStealingEnvelope {
   inline bool done() const {
     return value_ <= 0.0f;
   }
+  
+  inline bool flat() const {
+    return decrement_ == 0.0f;
+  }
+  
+  // Value returned by the t-th next call to Render.
+  inline float Peek(float t) const {
+    return value_ - (t + 1.0f) * decrement_;
+  }
+  
+  inline void Skip(float n) {
+#ifdef BEADS_STOCK_ENVELOPE_DRIFT
+    // See GrainEnvelope::Skip.
+    for (int i = 0; i < static_cast<int>(n); ++i) {
+      value_ -= decrement_;
+    }
+#else
+    value_ -= n * decrement_;
+#endif  // BEADS_STOCK_ENVELOPE_DRIFT
+  }
 
  private:
   float value_;

@@ -131,6 +131,45 @@ class GrainEnvelope {
   inline bool done() const {
     return stage_ >= STAGE_DONE;
   }
+  
+  // True when the next n samples are in the current stage, and when a
+  // parabola follows the envelope closely over them: the error is below
+  // 0.2 * (n * phase_increment) ^ 3.
+  inline bool smooth(float n) const {
+    const float distance = phase_increment_[stage_] * n;
+    return stage_ < STAGE_DONE && phase_ + distance < 1.0f && \
+        (stage_ == STAGE_SUSTAIN || distance < 0.05f);
+  }
+  
+  inline bool flat() const {
+    return stage_ == STAGE_SUSTAIN;
+  }
+  
+  // Value t samples from now. Within the current stage only.
+  inline float Peek(float t) const {
+    if (stage_ == STAGE_SUSTAIN) {
+      return 1.0f;
+    }
+    const float phase = phase_ + t * phase_increment_[stage_];
+    const bool attack = stage_ == STAGE_ATTACK;
+    const float x = attack ? phase : 1.0f - phase;
+    const float base = attack ? x : (x * x) * (x * x);
+    return base + (stmlib::SmoothStep(x) - base) * smoothness_;
+  }
+  
+  // Moves n samples ahead. Within the current stage only.
+  inline void Skip(float n) {
+#ifdef BEADS_STOCK_ENVELOPE_DRIFT
+    // For comparisons with the stock code: adding the increment one sample
+    // at a time adds up rounding errors, and the end of a grain of several
+    // seconds moves by a few ms.
+    for (int i = 0; i < static_cast<int>(n); ++i) {
+      phase_ += phase_increment_[stage_];
+    }
+#else
+    phase_ += n * phase_increment_[stage_];
+#endif  // BEADS_STOCK_ENVELOPE_DRIFT
+  }
 
  private:
   enum Stage {

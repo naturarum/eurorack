@@ -175,6 +175,7 @@ class DelayLine {
   enum {
     NUM_CHANNELS = num_channels,
     MAX_DELAY = max_delay,
+    IS_16_BIT = resolution == RESOLUTION_16_BIT,
     
     interpolation_tail = 4,
     freeze_tail_size = 256,
@@ -366,6 +367,21 @@ class DelayLine {
   }
   
   inline bool frozen() const { return frozen_; }
+  
+  inline int write_ptr() const { return write_ptr_; }
+  
+  // When the items from first to last are in the same bank, returns the
+  // address that item 0 would have if all the memory was laid out as this
+  // bank is. Returns NULL otherwise. Only for the 16-bit resolution.
+  inline const int16_t* flat_address(int first, int last) const {
+    const size_t bank = size_t(first) / items_per_bank();
+    if (size_t(last) / items_per_bank() != bank) {
+      return NULL;
+    }
+    const int16_t* start = static_cast<const int16_t*>(
+        static_cast<const void*>(items_[bank]));
+    return start - bank * items_per_bank() * num_channels;
+  }
   
   inline int duration() const { return duration_; }
 

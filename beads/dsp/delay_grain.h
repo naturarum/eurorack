@@ -36,6 +36,7 @@
 
 #include "beads/dsp/delay_line.h"
 #include "beads/dsp/grain.h"
+#include "beads/dsp/grain_kernel.h"
 
 namespace beads {
 
@@ -221,6 +222,89 @@ class DelayGrain : public Grain {
     if (done()) {
       remaining_samples_ = 0;
     }
+  }
+  
+  // Prepares the rendering of the next n samples by the fast kernel, and
+  // moves the grain n samples ahead. The first of these samples has already
+  // been written to the delay line; the others will be.
+  //
+  // Returns false, and does nothing, when the grain needs the sample by
+  // sample code: near the recording head or the tail, where it fades out or
+  // reads what is being written; at a change of envelope stage; or when it
+  // jumps from one bank of memory to another.
+  template<typename DelayLineType>
+  inline bool PrepareSegment(
+      const DelayLineType* delay_line,
+      int n,
+      float inv_span,
+      GrainKernelJob* job) {
+    const int32_t step = (delay_line->frozen() ? 0 : 1024) - speed_;
+    const int32_t first_delay = delay_ + step;
+    const int32_t last_delay = delay_ + n * step;
+    
+    // Outside of these bounds the grain fades out. The zone is also wide
+    // enough to keep away from the samples written in the meantime.
+    const int32_t near = head_crossing_safety_zone << 10;
+    const int32_t far = (DelayLineType::MAX_DELAY << 10) - near;
+    if (std::min(first_delay, last_delay) < near ||
+        std::max(first_delay, last_delay) > far) {
+      return false;
+    }
+    
+    const float length = float(n);
+    if (!envelope_.smooth(length) ||
+        voice_stealing_envelope_.Peek(length) <= 0.0f) {
+      return false;
+    }
+    
+    // Position in the buffer. It goes down with time whether the recording
+    // is frozen or not: when it is not, the write pointer moves too.
+    const int32_t buffer_size = DelayLineType::MAX_DELAY << 10;
+    int32_t position = first_delay + \
+        ((delay_line->write_ptr() + DelayLineType::MAX_DELAY - 1) << 10);
+    while (position >= buffer_size) {
+      position -= buffer_size;
+    }
+    const int32_t last_position = position - (n - 1) * speed_;
+    if (last_position < 0 || last_position >= buffer_size) {
+      return false;
+    }
+    job->base = delay_line->flat_address(
+        std::min(position, last_position) >> 10,
+        (std::max(position, last_position) >> 10) + 3);
+    if (!job->base) {
+      return false;
+    }
+    job->position = position;
+    job->speed = speed_;
+    
+    const float g0 = envelope_.Peek(0.0f) * \
+        voice_stealing_envelope_.Peek(0.0f);
+    if (envelope_.flat() && voice_stealing_envelope_.flat()) {
+      job->gain_increment = job->gain_curvature = 0.0f;
+    } else {
+      const float end = float(n - 1);
+      const float middle = 0.5f * end;
+      const float g1 = envelope_.Peek(middle) * \
+          voice_stealing_envelope_.Peek(middle);
+      const float g2 = envelope_.Peek(end) * \
+          voice_stealing_envelope_.Peek(end);
+      const float a = 2.0f * (g0 - 2.0f * g1 + g2) * inv_span * inv_span;
+      const float b = (g2 - g0) * inv_span - a * end;
+      job->gain_increment = (a + b) * kGrainKernelScale;
+      job->gain_curvature = 2.0f * a * kGrainKernelScale;
+    }
+    job->gain = g0 * kGrainKernelScale;
+    job->mix[0][0] = gain_[0][0];
+    job->mix[0][1] = gain_[0][1];
+    job->mix[1][0] = gain_[1][0];
+    job->mix[1][1] = gain_[1][1];
+    
+    delay_ = last_delay;
+    envelope_.Skip(length);
+    voice_stealing_envelope_.Skip(length);
+    remaining_samples_ -= n;
+    return true;
   }
   
  private:
