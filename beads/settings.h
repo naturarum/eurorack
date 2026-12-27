@@ -33,6 +33,7 @@
 #include "stmlib/system/storage.h"
 
 #include "beads/drivers/cv_adc.h"
+#include "beads/dsp/pitch_scale.h"
 
 namespace beads {
 
@@ -69,7 +70,10 @@ struct State {
   uint8_t reverb[REVERB_SETTING_LAST];
   uint8_t reverb_version;  // 0 when saved by a firmware without the above.
   uint8_t reverb_ducking;  // Since version 2.
-  uint8_t padding[7];
+  // A PitchScale. Taken from the padding, which older firmwares save as
+  // zeros: off.
+  uint8_t pitch_scale;
+  uint8_t padding[6];
   enum { tag = 0x54415453 };  // STAT
 };
 

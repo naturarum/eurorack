@@ -1,6 +1,6 @@
 # Beads with a morphing reverb
 
-Unofficial firmware for Mutable Instruments Beads. The grains sound as on stock Beads. The built-in plate reverb is replaced by one whose character moves continuously from room through hall to spring, and all its settings can be changed from the panel. Version 2 adds a stereo input to the reverb, ducking, a diffusion control that does something across its whole range, and a delay mode with clearer controls.
+Unofficial firmware for Mutable Instruments Beads. The grains sound as on stock Beads, and their random pitches can be kept in tune. The built-in plate reverb is replaced by one whose character moves continuously from room through hall to spring, and all its settings can be changed from the panel. Version 2 adds a stereo input to the reverb, ducking, a diffusion control that does something across its whole range, and a delay mode with clearer controls.
 
 So far it has been tested on one module. Both versions are on the [release page](https://github.com/naturarum/eurorack/releases).
 
@@ -13,12 +13,15 @@ So far it has been tested on one module. Both versions are on the [release page]
   - Early reflections and input diffusers sit in front of the network.
   - **Stereo input** (version 2). The left and right sides feed different lines, so grains panned left ring out on the left first. With a single input patched, Beads already copies it to both sides, and the reverb sounds as it did in version 1.
   - **Ducking** (version 2). The tail dips while the input is loud and comes back when it gets quiet.
-  - **Half rate** (version 2). At the 48 kHz qualities the reverb runs at 24 kHz, between halfband filters, and keeps everything up to about 10 kHz. TONE stops brightening at about 70%.
+  - **Full version at the top quality** (since version 2). There the reverb runs at 48 kHz, with six early reflections per side and three long diffusers. The decay times are the same as in version 2, and the top end is more open, except on the spring.
+  - **Half rate elsewhere** (version 2). At the two other qualities that run at 48 kHz, the reverb runs at 24 kHz, between halfband filters, and keeps everything up to about 10 kHz. TONE stops brightening at about 70%. These and the 32 kHz quality have four early reflections and two long diffusers.
   - **REVERB fully down** skips the reverb once its tail has faded.
-- **32 grains at every quality, as on stock Beads.** Version 2 had to stop at 28 at the top quality to make room for the reverb. The grains are now computed with the processor's 16-bit instructions there, in about half the time ([`dsp/grain_kernel.h`](dsp/grain_kernel.h)). They sound the same.
+- **Random pitches in tune** (since version 2). The random transposition of the grains can snap to octaves, fifths or a scale. See below.
+- **32 grains at every quality, as on stock Beads** (since version 2). Version 2 had to stop at 28 at the top quality to make room for the reverb. The grains are now computed with the processor's 16-bit instructions there, in about half the time ([`dsp/grain_kernel.h`](dsp/grain_kernel.h)). They sound the same.
+- **Dense clouds no longer go quiet** (since version 2). On stock Beads, large and dense grains with a slow attack are replaced before they have faded in, and the output drops. Such grains are now made shorter, so that they fade in on time. Grains with a fast attack don't change.
 - **A clearer delay mode** (version 2): TIME sets the delay time, DENSITY picks a pattern of taps, and the SEED light flashes on every repeat. See below.
 - **Synth mode is removed.** With nothing patched into the inputs, Beads no longer switches to its wavetable synth. This frees flash and CPU time for the reverb.
-- **Everything else is stock.** That covers the grains' sound, looper, CV, calibration and the saved buffer.
+- **Everything else is stock.** That covers the sound of each grain, the looper, CV, calibration and the saved buffer.
 
 ## Controls
 
@@ -43,7 +46,27 @@ To edit the reverb, hold **MEDIA** (the small button with the coloured light, ju
   - The same goes for the small knobs after setting a CV amount with ASSIGN or the input gain with MEDIA + FEEDBACK. (Stock Beads lets the knob drag the parameter along instead.)
 - MEDIA only changes the quality setting if you press and release it without turning anything.
 - The reverb starts as a hall with about 3.3 s of decay.
+- Holding MEDIA also gives the PITCH attenuverter a second role: the scale of the random pitches.
 - Updating from version 1 keeps your reverb settings. The diffusion value is converted so that it sounds the same, and ducking starts off.
+
+## Random pitches in tune
+
+With nothing patched into the PITCH CV input, the PITCH attenuverter sets how far the grains are randomly transposed, as on stock Beads. To keep them in tune, hold **MEDIA** and turn the **PITCH attenuverter**. While you turn, the MEDIA light shows the choice:
+
+| Position, left to right | Notes | Light |
+|---|---|---|
+| 1 | Any pitch, as on stock Beads | Off |
+| 2 | Octaves | Blue |
+| 3 | Octaves and fifths | Light blue |
+| 4 | Minor pentatonic | Green |
+| 5 | Minor scale | Pink |
+| 6 | Major scale | Orange |
+
+- Only the random part snaps to the scale. The PITCH knob sets its root, and still moves freely.
+- With a cable in the PITCH CV input, the attenuverter works as on stock Beads. To the right, the CV transposes the grains and nothing is random, so the scale does nothing. To the left, the CV sets how far the random pitches go, and they snap to the scale.
+- The further the attenuverter is from its centre, the more notes come in.
+- The choice is saved with the other settings. It does nothing in delay mode.
+- Like the other knobs, the attenuverter stays frozen until you turn it back to where it was.
 
 ## Delay mode
 
@@ -96,6 +119,8 @@ make -f beads/makefile wav_check
 - Build options, set with `PROJECT_CONFIGURATION` (for example `PROJECT_CONFIGURATION=-DCPU_METER`). The makefile doesn't track them, so run `make -f beads/makefile clean` when you change them.
   - `-DCPU_METER`: test builds. The three ASSIGN LEDs show the peak load of the audio processing, from 40% (all off) to 100% (all on), 20% per LED. All three blink for a second after a block ran late, which is what a crackle is.
   - `-DBEADS_TOP_QUALITY_VOICES=n`: the number of grains at the top quality, 32 by default.
+  - `-DBEADS_LIGHT_REVERB`: the half-rate reverb at the top quality too, as in version 2. It frees some CPU time.
+  - `-DBEADS_STOCK_GRAIN_LIFE`: doesn't shorten the grains that would be replaced during their attack.
   - `-DBEADS_SAMPLE_MAJOR_GRAINS`: renders the grains with the stock code at the top quality too. [`test/test_grain_segments.sh`](test/test_grain_segments.sh) compares the two.
   - `-DBEADS_ITCM`: runs the audio code from the H7's ITCM. Experimental: the one build that tried it didn't start. Recovery is through the audio bootloader, as above.
   - `-DBEADS_WARM_CACHES`: leaves out the dummy grain player that stock Beads runs between audio blocks. Measurement only.

@@ -502,7 +502,7 @@ void TestRandomizedParameter() {
     cv = 24.0f * ((float(sample % 1000) / 1000.0f) - 0.5f);
     for (int i = 0; i < 42; ++i) {
       p_pitch[i].cv = cv;
-      float semitones = 12.0f * logf(p_pitch[i].pitch_value()) / logf(2.0f);
+      float semitones = 12.0f * logf(p_pitch[i].pitch_value(PITCH_SCALE_OFF)) / logf(2.0f);
       printf("%f\t", semitones);
     }
     printf("\n");
@@ -517,7 +517,7 @@ void TestGranularPlayer() {
   beads::DelayLine<RESOLUTION_16_BIT, 48000, 2> delay_line;
   delay_line.Init(buffers);
 
-  DelayGranularPlayer granuler_player;
+  DelayGranularPlayer<32> granuler_player;
   granuler_player.Init(48000.0f);
 
   TriggerGenerator g;
@@ -625,7 +625,7 @@ void TestRandomPanning() {
   beads::DelayLine<RESOLUTION_16_BIT, 48000, 2> delay_line;
   delay_line.Init(buffers);
 
-  DelayGranularPlayer granuler_player;
+  DelayGranularPlayer<32> granuler_player;
   granuler_player.Init(48000.0f);
 
   TriggerGenerator g;
@@ -694,7 +694,7 @@ void TestSubsampleTriggering() {
   WavWriter wav_writer(2, kSampleRate, 10);
   wav_writer.Open("beads_subsample.wav");
 
-  DelayGranularPlayer granuler_player;
+  DelayGranularPlayer<32> granuler_player;
   granuler_player.Init(48000.0f);
 
   TriggerGenerator g;

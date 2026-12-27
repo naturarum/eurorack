@@ -41,7 +41,7 @@
 
 namespace beads {
 
-template<Resolution resolution, int max_delay, int ratio>
+template<Resolution resolution, int max_delay, int ratio, int num_grains = 32>
 class GranularProcessor {
  public:
   GranularProcessor() { }
@@ -83,7 +83,7 @@ class GranularProcessor {
     multitap_delay_.Reset();
   }
   
-  // Number of grains that can play at once, 32 at most.
+  // Number of grains that can play at once, num_grains at most.
   inline void set_num_voices(int num_voices) {
     granular_player_.set_num_voices(num_voices);
   }
@@ -269,9 +269,9 @@ class GranularProcessor {
   }
 
   // Renders the grains for the current sample, which has just been written
-  // to the delay line. A stretch of samples ends before the next new grain,
-  // at a change of the FREEZE state, or with the block. On its first sample,
-  // most of the grains render the whole stretch at once.
+  // to the delay line. A span of samples ends at a change of the FREEZE state,
+  // or with the block. On its first sample, most of the grains render the
+  // whole span at once.
   template<typename DelayLineType>
   inline void RenderGrains(
       const DelayLineType* delay_line,
@@ -280,24 +280,24 @@ class GranularProcessor {
       const Parameters& parameters,
       FloatFrame* out,
       size_t samples_after,
-      int* segment_remaining) {
-    if (*segment_remaining == 0) {
+      int* span_remaining) {
+    if (*span_remaining == 0) {
       int n = 1;
-      while (size_t(n) <= samples_after &&
-             !triggers[n].trigger &&
-             freeze[n] == freeze[0]) {
+      while (size_t(n) <= samples_after && freeze[n] == freeze[0]) {
         ++n;
       }
       for (int i = 0; i < n; ++i) {
         out[i].l = 0.0f;
         out[i].r = 0.0f;
       }
-      granular_player_.BeginSegment(
-          delay_line, *triggers, parameters, out, n);
-      *segment_remaining = n;
+      granular_player_.BeginSpan(delay_line, triggers, parameters, out, n);
+      *span_remaining = n;
+    } else if (triggers->trigger) {
+      granular_player_.ContinueSpan(
+          delay_line, triggers, parameters, out, *span_remaining);
     }
     granular_player_.RenderLive(delay_line, out);
-    --*segment_remaining;
+    --*span_remaining;
   }
 
   inline void ProcessInternal(
@@ -340,7 +340,7 @@ class GranularProcessor {
     const bool segmented = resolution == RESOLUTION_16_BIT && \
         triggers && !taps;
 #endif  // BEADS_SAMPLE_MAJOR_GRAINS
-    int segment_remaining = 0;
+    int span_remaining = 0;
     
     while (size--) {
       const float feedback = feedback_modulation.Next();
@@ -376,7 +376,7 @@ class GranularProcessor {
         if (segmented) {
           RenderGrains(
               &mono_delay_line_, triggers, freeze, parameters, out, size,
-              &segment_remaining);
+              &span_remaining);
         } else if (triggers) {
           granular_player_.Render(
               &mono_delay_line_,
@@ -398,7 +398,7 @@ class GranularProcessor {
         if (segmented) {
           RenderGrains(
               &stereo_delay_line_, triggers, freeze, parameters, out, size,
-              &segment_remaining);
+              &span_remaining);
         } else if (triggers) {
           granular_player_.Render(
               &stereo_delay_line_,
@@ -444,8 +444,8 @@ class GranularProcessor {
     }
   }
       
-  DelayGranularPlayer dummy_granular_player_;
-  DelayGranularPlayer granular_player_;
+  DelayGranularPlayer<32> dummy_granular_player_;
+  DelayGranularPlayer<num_grains> granular_player_;
   MultitapDelay multitap_delay_;
   
   DelayLine<resolution, max_delay, 2> stereo_delay_line_;

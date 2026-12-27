@@ -176,6 +176,7 @@ ITCM void Process(
         Ui::MainParameter(i),
         cv_reader.pot(main_pot_channel[i]));
   }
+  ui.ProcessPitchAmountPot(cv_reader.pot(POTS_ADC_CHANNEL_PITCH_AMOUNT));
   
   // Conversion of events into the right format.
   bool freeze_block = false;
@@ -244,7 +245,7 @@ ITCM void Process(
   
   p.pitch.base = PotChannel::Detune(
       ui.main_parameter(Ui::MAIN_PARAMETER_PITCH));
-  p.pitch.attenuverter = cv_reader.pot(POTS_ADC_CHANNEL_PITCH_AMOUNT);
+  p.pitch.attenuverter = ui.pitch_amount();
   p.pitch.has_cv = !normalization_detector.normalized(
       NORMALIZATION_DETECTOR_CHANNEL_PITCH_CV);
   p.pitch.cv = cv_reader.cv(CV_ADC_CHANNEL_PITCH);
@@ -254,6 +255,7 @@ ITCM void Process(
 #else
   p.monophonic_mode = false;
 #endif  // ENABLE_ADVANCED_FEATURES
+  p.pitch_scale = settings.state().pitch_scale;
 
   ModulatedParameter d;
   d.base = ui.main_parameter(Ui::MAIN_PARAMETER_DENSITY);

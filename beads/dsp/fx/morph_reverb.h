@@ -54,8 +54,9 @@
 // Ducking lowers the wet signal while the input is loud, and lets the tail
 // come back when it gets quiet.
 //
-// When the module runs at 48 kHz, the reverb runs at 24 kHz, between halfband
-// filters, for half the cost. The absorption filters and the interpolation of
+// There are two versions. The light one has fewer early reflections and
+// diffusers, and when the module runs at 48 kHz it runs at 24 kHz, between
+// halfband filters, for half the cost. The absorption filters and the interpolation of
 // the tank lines are set so that the decay keeps the same color up to 8 kHz.
 
 #ifndef BEADS_DSP_FX_MORPH_REVERB_H_
@@ -97,9 +98,10 @@ const size_t kReverbNumLines = 8;
 const size_t kReverbNumSpringLines = 4;
 const size_t kReverbNumSpringStages = 24;
 const int32_t kReverbMaxSpringStretch = 7;
-const size_t kReverbNumEarlyTaps = 4;
 const size_t kReverbNumDiffusers = 4;
-const size_t kReverbNumWashDiffusers = 2;
+// In the full version. The light one has 4 and 2.
+const size_t kReverbNumEarlyTaps = 6;
+const size_t kReverbNumWashDiffusers = 3;
 const size_t kReverbMaxBlockSize = 24;
 
 // The parameters are worked out over this many blocks, a part in each block,
@@ -112,6 +114,10 @@ const int32_t kReverbControlPeriod = 4;
 // the CPU time they had with the original Beads reverb. The wet signal keeps
 // everything up to about 10 kHz; at the default tone it stops around 7 kHz
 // anyway.
+//
+// The top quality has more time to spare, since its grains are rendered by
+// grain_kernel.h. There, the reverb runs in its full version: at 48 kHz, with
+// more early reflections and a third long diffuser.
 const float kReverbHalfRateThreshold = 40000.0f;
 
 // Halfband FIR, 31 taps (Kaiser window, beta 6.5). At 48 kHz: flat to 9 kHz,
@@ -218,12 +224,15 @@ class MorphReverb {
     wet_ = 0.0f;
     send_ = 0.0f;
     duck_envelope_ = 0.0f;
-    Reset(sample_rate);
+    Reset(sample_rate, false);
   }
 
   // Also clears the tank: delay lengths depend on the sample rate.
-  void Reset(float sample_rate) {
-    factor_ = sample_rate > kReverbHalfRateThreshold ? 2 : 1;
+  void Reset(float sample_rate, bool full) {
+    full_ = full;
+    num_early_taps_ = full ? kReverbNumEarlyTaps : 4;
+    num_wash_diffusers_ = full ? kReverbNumWashDiffusers : 2;
+    factor_ = sample_rate > kReverbHalfRateThreshold && !full ? 2 : 1;
     quiet_threshold_ = static_cast<int32_t>(sample_rate * kReverbQuietTime);
     sample_rate /= float(factor_);
     sample_rate_ = sample_rate;
@@ -264,9 +273,9 @@ class MorphReverb {
     const float diffuser_ms[kReverbNumDiffusers] = {
       4.77f, 3.59f, 2.73f, 1.83f
     };
-    const float wash_ms[2][kReverbNumWashDiffusers] = {
-      { 11.3f, 19.7f },
-      { 12.7f, 21.1f }
+    const float wash_ms[2][2][kReverbNumWashDiffusers] = {
+      { { 11.3f, 19.7f, 0.0f }, { 12.7f, 21.1f, 0.0f } },
+      { { 8.9f, 13.3f, 19.7f }, { 9.7f, 12.1f, 21.1f } }
     };
     for (size_t side = 0; side < 2; ++side) {
       const int pool = side == 0 && factor_ == 1 ? 0 : 2;
@@ -277,9 +286,9 @@ class MorphReverb {
             diffuser_ms[i] * samples_per_ms_);
         Allocate(pool, float(diffuser_delay_[i]), &diffuser_line_[side][i]);
       }
-      for (size_t i = 0; i < kReverbNumWashDiffusers; ++i) {
+      for (size_t i = 0; i < num_wash_diffusers_; ++i) {
         wash_delay_[side][i] = static_cast<int32_t>(
-            wash_ms[side][i] * samples_per_ms_);
+            wash_ms[full_ ? 1 : 0][side][i] * samples_per_ms_);
         Allocate(pool, float(wash_delay_[side][i]), &wash_line_[side][i]);
       }
       input_hp_[side].Init();
@@ -831,13 +840,16 @@ class MorphReverb {
     }
     pre_delay_increment_ = (pre_delay - pre_delay_) * increment_scale;
 
-    const float early_time[2][kReverbNumEarlyTaps] = {
-      { 0.07f, 0.29f, 0.52f, 0.90f },
-      { 0.12f, 0.36f, 0.60f, 0.95f }
+    const float early_times[2][2][kReverbNumEarlyTaps] = {
+      { { 0.07f, 0.29f, 0.52f, 0.90f, 0.0f, 0.0f },
+        { 0.12f, 0.36f, 0.60f, 0.95f, 0.0f, 0.0f } },
+      { { 0.07f, 0.21f, 0.36f, 0.52f, 0.71f, 0.90f },
+        { 0.12f, 0.27f, 0.43f, 0.60f, 0.77f, 0.95f } }
     };
+    const float (*early_time)[kReverbNumEarlyTaps] = early_times[full_ ? 1 : 0];
     const float span = c.early_span_ms * soft_scale_;
     for (size_t channel = 0; channel < 2; ++channel) {
-      for (size_t j = 0; j < kReverbNumEarlyTaps; ++j) {
+      for (size_t j = 0; j < num_early_taps_; ++j) {
         float d = (1.0f + early_time[channel][j] * span) * samples_per_ms_;
         CONSTRAIN(d, 1.0f, float(pre_delay_line_[0].length - 1));
         if (snap_) {
@@ -898,22 +910,27 @@ class MorphReverb {
     float early_l[kReverbMaxBlockSize];
     float early_r[kReverbMaxBlockSize];
 
-    const float early_gain[2][kReverbNumEarlyTaps] = {
-      { 0.88f, -0.72f, 0.60f, -0.42f },
-      { 0.86f, -0.70f, 0.62f, -0.42f }
+    static const float early_gains[2][2][kReverbNumEarlyTaps] = {
+      { { 0.88f, -0.72f, 0.60f, -0.42f, 0.0f, 0.0f },
+        { 0.86f, -0.70f, 0.62f, -0.42f, 0.0f, 0.0f } },
+      { { 0.84f, -0.66f, 0.55f, -0.45f, 0.36f, -0.28f },
+        { 0.80f, -0.62f, 0.58f, -0.42f, 0.33f, -0.26f } }
     };
-    // One reflection of each side comes from the other side's input.
-    const DelayLine* early_source[2][kReverbNumEarlyTaps] = {
-      { &pre_delay_line_[0], &pre_delay_line_[0], &pre_delay_line_[1],
-        &pre_delay_line_[0] },
-      { &pre_delay_line_[1], &pre_delay_line_[1], &pre_delay_line_[0],
-        &pre_delay_line_[1] }
-    };
+    const float (*early_gain)[kReverbNumEarlyTaps] = early_gains[full_ ? 1 : 0];
+    const size_t num_early_taps = num_early_taps_;
+    const size_t num_wash_diffusers = num_wash_diffusers_;
+    // One reflection out of three comes from the other side's input.
+    const DelayLine* early_source[2][kReverbNumEarlyTaps];
+    for (size_t j = 0; j < num_early_taps; ++j) {
+      const size_t other = j % 3 == 2 ? 1 : 0;
+      early_source[0][j] = &pre_delay_line_[other];
+      early_source[1][j] = &pre_delay_line_[1 - other];
+    }
 
     // At the spring end, the early reflections are silent: skip them.
     const bool early = early_level_ != 0.0f || early_feed_ != 0.0f;
     if (!early) {
-      for (size_t j = 0; j < kReverbNumEarlyTaps; ++j) {
+      for (size_t j = 0; j < num_early_taps; ++j) {
         early_delay_[0][j] += early_increment_[0][j] * float(size);
         early_delay_[1][j] += early_increment_[1][j] * float(size);
       }
@@ -936,7 +953,7 @@ class MorphReverb {
 
       float l = 0.0f;
       float r = 0.0f;
-      for (size_t j = 0; early && j < kReverbNumEarlyTaps; ++j) {
+      for (size_t j = 0; early && j < num_early_taps; ++j) {
         early_delay_[0][j] += early_increment_[0][j];
         early_delay_[1][j] += early_increment_[1][j];
         l += early_gain[0][j] * Read(
@@ -970,7 +987,7 @@ class MorphReverb {
       if (wet_wash_ == 0.0f) {
         // Left of noon, the long diffusers only fill up with silence, so
         // that they fade in later without a burst of stale samples.
-        for (size_t j = 0; j < kReverbNumWashDiffusers; ++j) {
+        for (size_t j = 0; j < num_wash_diffusers; ++j) {
           Write(wash_line_[0][j], t, 0.0f);
           Write(wash_line_[1][j], t, 0.0f);
         }
@@ -979,7 +996,7 @@ class MorphReverb {
         continue;
       }
       float washed[2] = { v[0], v[1] };
-      for (size_t j = 0; j < kReverbNumWashDiffusers; ++j) {
+      for (size_t j = 0; j < num_wash_diffusers; ++j) {
         const DelayLine& line_l = wash_line_[0][j];
         const DelayLine& line_r = wash_line_[1][j];
         const float delayed_l = Read(line_l, t, wash_delay_[0][j]);
@@ -1139,6 +1156,10 @@ class MorphReverb {
   int32_t diffuser_delay_[kReverbNumDiffusers];
   DelayLine wash_line_[2][kReverbNumWashDiffusers];
   int32_t wash_delay_[2][kReverbNumWashDiffusers];
+
+  bool full_;
+  size_t num_early_taps_;
+  size_t num_wash_diffusers_;
 
   uint32_t write_ptr_;
   float sample_rate_;

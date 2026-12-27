@@ -55,6 +55,11 @@ class Grain {
     }
   }
   
+  // For a grain already rendered up to some samples from now: n more, or less.
+  inline void AddRemainingSamples(int n) {
+    remaining_samples_ += n;
+  }
+  
   static inline bool Compare(Grain* const &lhs, Grain* const &rhs) {
     return lhs->remaining_samples() < rhs->remaining_samples();
   }

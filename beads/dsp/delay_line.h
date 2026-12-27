@@ -38,6 +38,7 @@
 #include "stmlib/utils/dsp.h"
 
 #include "beads/dsp/frame.h"
+#include "beads/dsp/grain_kernel.h"
 #include "beads/dsp/mu_law.h"
 
 namespace beads {
@@ -339,6 +340,25 @@ class DelayLine {
     
     FloatFrame value;
     
+#ifndef BEADS_SAMPLE_MAJOR_GRAINS
+    if (IS_16_BIT && interpolation == INTERPOLATION_HERMITE) {
+      const int16_t* base = flat_address(i, i + 3);
+      if (base) {
+        int32_t l, r;
+        KernelInterpolate<num_channels>(
+            base,
+            (i << 10) | (static_cast<int32_t>(delay_fractional * 1024.0f)),
+            &l,
+            &r);
+        value.l = static_cast<float>(l) * kGrainKernelScale;
+        value.r = num_channels == 2
+            ? static_cast<float>(r) * kGrainKernelScale
+            : value.l;
+        return value;
+      }
+    }
+#endif  // BEADS_SAMPLE_MAJOR_GRAINS
+    
     if (interpolation == INTERPOLATION_ZOH) {
       value = Load(i);
     } else if (interpolation == INTERPOLATION_LINEAR) {
@@ -381,6 +401,32 @@ class DelayLine {
     const int16_t* start = static_cast<const int16_t*>(
         static_cast<const void*>(items_[bank]));
     return start - bank * items_per_bank() * num_channels;
+  }
+  
+  // Copies the items from first to first + size - 1, which can be in different
+  // banks, or past either end of the recording. Only for the 16-bit
+  // resolution.
+  inline void Copy(int first, int size, int16_t* destination) const {
+    if (first < 0) {
+      first += max_delay;
+    } else if (first >= max_delay) {
+      first -= max_delay;
+    }
+    while (size > 0) {
+      const int bank = first / int(items_per_bank());
+      const int offset = first - bank * int(items_per_bank());
+      const int n = std::min(
+          std::min(size, max_delay - first), int(items_per_bank()) - offset);
+      const int16_t* source = static_cast<const int16_t*>(
+          static_cast<const void*>(items_[bank])) + offset * num_channels;
+      destination = std::copy(
+          source, source + n * num_channels, destination);
+      size -= n;
+      first += n;
+      if (first == max_delay) {
+        first = 0;
+      }
+    }
   }
   
   inline int duration() const { return duration_; }

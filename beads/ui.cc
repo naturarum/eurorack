@@ -53,6 +53,10 @@ const uint32_t Ui::long_press_duration[SWITCH_LAST] = {
 // on the meter like the reverb settings, with this index.
 const int kDisplayDucking = REVERB_SETTING_LAST;
 
+// The PITCH attenuverter chooses the scale of the random transpositions. It
+// is shown as a color.
+const int kDisplayPitchScale = REVERB_SETTING_LAST + 1;
+
 // Length of the flash shown when a knob picks its parameter up again, in ms:
 // white for the first half, dark for the second.
 const int kPickupFlashDuration = 240;
@@ -65,6 +69,25 @@ const ReverbSetting kShiftedReverbSetting[Ui::MAIN_PARAMETER_LAST] = {
   REVERB_SETTING_TONE,  // PITCH
   REVERB_SETTING_DIFFUSION  // DENSITY
 };
+
+// Scale for a position of the PITCH attenuverter, given as its value: the
+// attenuverter has a flat center and a quadratic law, undone here so that all
+// the scales take the same space on the knob.
+int PitchScaleFromAttenuverter(float value, int current) {
+  const float kDeadZone = 0.03f;
+  const float kTravel = 0.47f;
+  const float x = sqrtf(kDeadZone * kDeadZone + 2.0f * kTravel * fabsf(value));
+  // Distance from the center, 0 to 1.
+  const float distance = (0.5f * (kDeadZone + x) - kDeadZone) / kTravel;
+  float position = 0.5f + (value < 0.0f ? -0.5f : 0.5f) * distance;
+  position *= float(PITCH_SCALE_LAST);
+  // The choice only changes well inside the next zone.
+  if (fabsf(position - (float(current) + 0.5f)) > 0.65f) {
+    current = static_cast<int>(position);
+    CONSTRAIN(current, PITCH_SCALE_OFF, PITCH_SCALE_LAST - 1);
+  }
+  return current;
+}
 
 void Ui::Init(
     Settings* settings,
@@ -110,6 +133,7 @@ void Ui::Init(
   for (int i = 0; i < MAIN_PARAMETER_LAST; ++i) {
     main_pot_[i].Init(1.0f, 0.0f);
   }
+  pitch_amount_pot_.Init(1.0f, 0.0f);
   displayed_reverb_setting_ = -1;
   num_pots_catching_up_ = 0;
   pickup_flash_ = 0;
@@ -119,6 +143,7 @@ void Ui::LockMainPots() {
   for (int i = 0; i < MAIN_PARAMETER_LAST; ++i) {
     main_pot_[i].Lock();
   }
+  pitch_amount_pot_.Lock();
   displayed_reverb_setting_ = -1;
 }
 
@@ -128,6 +153,8 @@ bool Ui::UnlockMainPots() {
     edited = edited || main_pot_[i].editing_hidden_parameter();
     main_pot_[i].Unlock();
   }
+  edited = edited || pitch_amount_pot_.editing_hidden_parameter();
+  pitch_amount_pot_.Unlock();
   displayed_reverb_setting_ = -1;
   return edited;
 }
@@ -220,6 +247,24 @@ void Ui::Poll() {
       displayed_reverb_setting_ = setting;
     }
   }
+  
+  pitch_amount_pot_.ProcessUIRate();
+  num_pots_catching_up += pitch_amount_pot_.catching_up();
+  if (pitch_amount_pot_.caught_up()) {
+    pickup_flash_ = kPickupFlashDuration;
+  }
+  if (pitch_amount_pot_.editing_hidden_parameter() &&
+      switches_.pressed(SWITCH_MEDIA)) {
+    press_time_[SWITCH_MEDIA] = system_clock.milliseconds();
+    State* state = settings_->mutable_state();
+    const int scale = PitchScaleFromAttenuverter(
+        2.0f * pitch_amount_pot_.hidden_parameter() - 1.0f,
+        state->pitch_scale);
+    if (scale != state->pitch_scale) {
+      state->pitch_scale = scale;
+    }
+    displayed_reverb_setting_ = kDisplayPitchScale;
+  }
   num_pots_catching_up_ = num_pots_catching_up;
   
   UpdateLeds();
@@ -231,6 +276,16 @@ const Leds::Color Ui::media_palette_[4] = {
   { 255, 144, 0 },
   { 0, 255, 192 },
   { 192, 192, 208 },
+};
+
+/* static */
+const Leds::Color Ui::pitch_scale_palette_[PITCH_SCALE_LAST] = {
+  { 0, 0, 0 },  // Off
+  { 0, 0, 255 },  // Octaves
+  { 0, 192, 255 },  // Fifths
+  { 0, 255, 0 },  // Pentatonic
+  { 255, 0, 160 },  // Minor
+  { 255, 160, 0 }  // Major
 };
 
 void Ui::UpdateLeds() {
@@ -277,6 +332,9 @@ void Ui::UpdateLeds() {
         
         if (adjusting_manual_gain) {
           leds_.set_meter(0.05f + 0.95f * float(state.gain) / 256.0f);
+        } else if (adjusting_reverb &&
+                   displayed_reverb_setting_ == kDisplayPitchScale) {
+          leds_.set_media(pitch_scale_palette_[state.pitch_scale]);
         } else if (adjusting_reverb) {
           float value = float(displayed_reverb_setting_ == kDisplayDucking
               ? state.reverb_ducking

@@ -44,12 +44,19 @@ const float kInstantCrossfadeTime = 0.005f;
 const float kSimpleSchedulerThreshold = 0.025f;
 const float kPreemptiveCrossfadeTime = 0.1f;
 
+// Of the time a grain has before it is replaced.
+#ifndef BEADS_MAX_ATTACK_SHARE
+#define BEADS_MAX_ATTACK_SHARE 0.75f
+#endif  // BEADS_MAX_ATTACK_SHARE
+const float kMaxAttackShare = BEADS_MAX_ATTACK_SHARE;
+
 struct Parameters {
   RandomizedParameter time;
   RandomizedParameter size;
   RandomizedParameter shape;
   RandomizedParameter pitch;
   bool monophonic_mode;
+  int pitch_scale = PITCH_SCALE_OFF;
 };
 
 template<typename T, int num_grains>
@@ -73,6 +80,7 @@ class GranularPlayer {
     sample_rate_ = sample_rate;
     one_hertz_ = 1.0f / sample_rate;
     num_voices_ = num_grains;
+    average_interval_ = sample_rate;
     Reset();
   }
   
@@ -110,6 +118,29 @@ class GranularPlayer {
         : 1.0f - 1.5f * (duration - 0.3333333f);
     const float shortness = std::min(1.0f, 1.025f * clamped_shortness);
     return stmlib::SemitonesToRatio(shortness * -108.0f) * max_grain_duration_;
+  }
+  
+  // To be called when a new grain is about to start. Estimates how long the
+  // grain will play before the scheduler replaces it with a newer one.
+  inline void UpdateGrainLife() {
+    average_interval_ += 0.15f * (float(grain_interval_) - average_interval_);
+  }
+  
+  // With large and dense grains, all the voices are busy, and every new grain
+  // cuts an old one. On stock Beads, grains with a slow attack are then cut
+  // before they have faded in, and the output almost goes silent. Such
+  // grains are made shorter here, so that they are at their loudest halfway
+  // through the time they have. Grains with a fast attack are left alone.
+  inline float LimitGrainDuration(float duration, float attack) const {
+#ifndef BEADS_STOCK_GRAIN_LIFE
+    const int num_safety_grains = 4;
+    const float life = average_interval_ * \
+        float(num_voices_ - num_safety_grains);
+    if (duration * attack > kMaxAttackShare * life) {
+      duration = kMaxAttackShare * life / attack;
+    }
+#endif  // BEADS_STOCK_GRAIN_LIFE
+    return duration;
   }
   
   inline int CountActiveGrains() const {
@@ -224,6 +255,7 @@ class GranularPlayer {
   
   int grain_interval_;
   int num_voices_;
+  float average_interval_;
   
   DISALLOW_COPY_AND_ASSIGN(GranularPlayer);
 };

@@ -103,6 +103,11 @@ struct HermiteTable {
 template<int dummy>
 HermiteWeights HermiteTable<dummy>::entry[1024];
 
+// Room to copy the samples read by a grain during a block, when they are not
+// next to each other in memory. Enough for transpositions of up to +54
+// semitones at 12 samples per block.
+const int kGrainKernelScratchSize = 256;
+
 struct GrainKernelJob {
   // Address that sample 0 of the recording would have, if the memory around
   // the grain was all in one piece.
@@ -117,6 +122,8 @@ struct GrainKernelJob {
   float gain_curvature;
   // Destination, source.
   float mix[2][2];
+  // True when base is the scratch memory: to render before the next job.
+  bool in_scratch;
 };
 
 // To go from the output of the multiply-accumulates to [-1, 1].

@@ -34,6 +34,7 @@
 #include "stmlib/ui/event_queue.h"
 
 #include "beads/pot_controller.h"
+#include "beads/dsp/pitch_scale.h"
 #include "beads/drivers/leds.h"
 #include "beads/drivers/switches.h"
 
@@ -175,6 +176,16 @@ class Ui {
     main_pot_[parameter].ProcessControlRate(value);
   }
   
+  // The PITCH attenuverter, from -1 to 1. While MEDIA is held it chooses the
+  // scale of the random transpositions instead.
+  void ProcessPitchAmountPot(float value) {
+    pitch_amount_pot_.ProcessControlRate(0.5f + 0.5f * value);
+  }
+  
+  inline float pitch_amount() const {
+    return 2.0f * pitch_amount_pot_.main_parameter() - 1.0f;
+  }
+  
   inline const Switches& switches() const {
     return switches_;
   }
@@ -237,6 +248,7 @@ class Ui {
   
   PotController assignable_cv_pot_[MIX_PARAMETER_LAST];
   PotController main_pot_[MAIN_PARAMETER_LAST];
+  PotController pitch_amount_pot_;
   int displayed_reverb_setting_;
   
   // Pots whose main parameter is frozen after a MEDIA or ASSIGN edit, and the
@@ -245,6 +257,7 @@ class Ui {
   int pickup_flash_;
 
   static const Leds::Color media_palette_[4];
+  static const Leds::Color pitch_scale_palette_[PITCH_SCALE_LAST];
   
   DISALLOW_COPY_AND_ASSIGN(Ui);
 };

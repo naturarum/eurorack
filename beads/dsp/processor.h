@@ -47,6 +47,12 @@
 // is also applied to the output signal within the wow and flutter code.
 #define ENABLE_HARDWARE_24K
 
+// Grains at the top quality. The three other qualities have 32, as on stock
+// Beads. With the full reverb, 48 are too many for the busiest blocks.
+#ifndef BEADS_TOP_QUALITY_VOICES
+#define BEADS_TOP_QUALITY_VOICES 32
+#endif  // BEADS_TOP_QUALITY_VOICES
+
 namespace beads {
 
 // (512 + 256) * 1000 bytes, 48kHz 16-bit stereo = 4 seconds
@@ -181,7 +187,8 @@ class Processor {
   GranularProcessor<
       RESOLUTION_16_BIT,
       kDelayBufferSizeBits / (16 * 2),
-      1> processor_digital_;
+      1,
+      BEADS_TOP_QUALITY_VOICES> processor_digital_;
   GranularProcessor<
       RESOLUTION_12_BIT,
       kDelayBufferSizeBits / (12 * 2),

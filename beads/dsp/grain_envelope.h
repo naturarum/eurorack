@@ -53,18 +53,23 @@ class GrainEnvelope {
     min_release_ = 0.010f * sample_rate;
   }
 
-  inline void Start(float duration, float shape) {
-    stage_ = STAGE_ATTACK;
-    phase_ = 0.0f;
-    
-    const float sustain = std::max(1.0f - 3.0f * shape, 0.0f);
+  // Share of the duration taken by the attack.
+  static inline float AttackShare(float shape) {
     shape = (shape - 0.33333333f) * 1.5f;
     if (shape < 0.0f) {
       shape = 0.0f;
     } else if (shape < 0.5f) {
       shape = shape * shape * shape * 4.0f;
     }
-    const float attack = shape;
+    return shape;
+  }
+
+  inline void Start(float duration, float shape) {
+    stage_ = STAGE_ATTACK;
+    phase_ = 0.0f;
+    
+    const float sustain = std::max(1.0f - 3.0f * shape, 0.0f);
+    const float attack = AttackShare(shape);
     const float release = (1.0f - attack) * (1.0f - sustain);
     
     //          attack     sustain     release     smoothness

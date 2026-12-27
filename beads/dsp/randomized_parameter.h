@@ -34,6 +34,7 @@
 #include "stmlib/dsp/units.h"
 #include "stmlib/utils/random.h"
 
+#include "beads/dsp/pitch_scale.h"
 #include "beads/resources.h"
 
 namespace beads {
@@ -145,8 +146,14 @@ struct RandomizedParameter {
     return value(NULL, 0, 1.0f, true);
   }
   
-  inline float pitch_value() const {
-    return stmlib::SemitonesToRatio(value(NULL, 0, 24.0f, false));
+  // scale: a PitchScale, for the random part.
+  inline float pitch_value(int scale) const {
+    float semitones = value(NULL, 0, 24.0f, false);
+    if (scale != PITCH_SCALE_OFF) {
+      const float root = base + (has_cv ? std::max(attenuverter, 0.0f) * cv : 0.0f);
+      semitones = root + SnapToScale(scale, semitones - root);
+    }
+    return stmlib::SemitonesToRatio(semitones);
   }
 };
 

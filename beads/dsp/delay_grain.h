@@ -230,13 +230,18 @@ class DelayGrain : public Grain {
   //
   // Returns false, and does nothing, when the grain needs the sample by
   // sample code: near the recording head or the tail, where it fades out or
-  // reads what is being written; at a change of envelope stage; or when it
-  // jumps from one bank of memory to another.
+  // reads what is being written; or at a change of envelope stage.
+  //
+  // When the grain jumps from one bank of memory to another, or from one end
+  // of the buffer to the other, what it reads is copied to the scratch memory.
+  // When nothing is random, all the grains play the same samples: they all
+  // jump at once, and the sample by sample code would take too long.
   template<typename DelayLineType>
   inline bool PrepareSegment(
       const DelayLineType* delay_line,
       int n,
       float inv_span,
+      int16_t* scratch,
       GrainKernelJob* job) {
     const int32_t step = (delay_line->frozen() ? 0 : 1024) - speed_;
     const int32_t first_delay = delay_ + step;
@@ -266,14 +271,20 @@ class DelayGrain : public Grain {
       position -= buffer_size;
     }
     const int32_t last_position = position - (n - 1) * speed_;
-    if (last_position < 0 || last_position >= buffer_size) {
-      return false;
-    }
-    job->base = delay_line->flat_address(
-        std::min(position, last_position) >> 10,
-        (std::max(position, last_position) >> 10) + 3);
-    if (!job->base) {
-      return false;
+    const int32_t first_item = std::min(position, last_position) >> 10;
+    const int32_t last_item = (std::max(position, last_position) >> 10) + 3;
+    job->base = first_item >= 0 && last_item < DelayLineType::MAX_DELAY + 4
+        ? delay_line->flat_address(first_item, last_item)
+        : NULL;
+    job->in_scratch = !job->base;
+    if (job->in_scratch) {
+      const int32_t size = last_item - first_item + 1;
+      if (size > kGrainKernelScratchSize) {
+        return false;
+      }
+      delay_line->Copy(first_item, size, scratch);
+      job->base = scratch;
+      position -= first_item * 1024;
     }
     job->position = position;
     job->speed = speed_;
