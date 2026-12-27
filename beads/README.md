@@ -2,7 +2,9 @@
 
 Unofficial firmware for Mutable Instruments Beads. The grains sound as on stock Beads, and their random pitches can be kept in tune. The built-in plate reverb is replaced by one whose character moves continuously from room through hall to spring, and all its settings can be changed from the panel. Version 2 adds a stereo input to the reverb, ducking, a diffusion control that does something across its whole range, and a delay mode with clearer controls.
 
-So far it has been tested on one module. Both versions are on the [release page](https://github.com/naturarum/eurorack/releases).
+**[Manual (PDF, 4 pages)](manual/beads_manual.pdf)**: the panel with notes on every control, for the reverb, the grains and the delay, plus the lights and button combinations.
+
+So far it has been tested on one module. Versions 1 and 2 are on the [release page](https://github.com/naturarum/eurorack/releases). What is marked "since version 2" below is newer than that. The manual covers it too, but for now you have to [build it](#building).
 
 ## What changed
 
@@ -14,7 +16,7 @@ So far it has been tested on one module. Both versions are on the [release page]
   - **Stereo input** (version 2). The left and right sides feed different lines, so grains panned left ring out on the left first. With a single input patched, Beads already copies it to both sides, and the reverb sounds as it did in version 1.
   - **Ducking** (version 2). The tail dips while the input is loud and comes back when it gets quiet.
   - **Full version at the top quality** (since version 2). There the reverb runs at 48 kHz, with six early reflections per side and three long diffusers. The decay times are the same as in version 2, and the top end is more open, except on the spring.
-  - **Half rate elsewhere** (version 2). At the two other qualities that run at 48 kHz, the reverb runs at 24 kHz, between halfband filters, and keeps everything up to about 10 kHz. TONE stops brightening at about 70%. These and the 32 kHz quality have four early reflections and two long diffusers.
+  - **Lighter elsewhere** (version 2). At the three other qualities, the reverb has four early reflections and two long diffusers. The tape quality also runs at 48 kHz: there the reverb runs at half that rate, between halfband filters, and keeps everything up to about 10 kHz, so TONE stops brightening at about 70%. The 32 kHz and lo-fi qualities run it at their own rate.
   - **REVERB fully down** skips the reverb once its tail has faded.
 - **Random pitches in tune** (since version 2). The random transposition of the grains can snap to octaves, fifths or a scale. See below.
 - **32 grains at every quality, as on stock Beads** (since version 2). Version 2 had to stop at 28 at the top quality to make room for the reverb. The grains are now computed with the processor's 16-bit instructions there, in about half the time ([`dsp/grain_kernel.h`](dsp/grain_kernel.h)). They sound the same.
@@ -28,6 +30,8 @@ So far it has been tested on one module. Both versions are on the [release page]
 The REVERB knob sets the amount, as on stock Beads.
 
 To edit the reverb, hold **MEDIA** (the small button with the coloured light, just below DENSITY) and turn one of the large knobs:
+
+![The Beads panel with the knobs that edit the reverb while MEDIA is held](manual/reverb.png)
 
 | Knob | Setting | Range |
 |---|---|---|
@@ -48,6 +52,10 @@ To edit the reverb, hold **MEDIA** (the small button with the coloured light, ju
 - The reverb starts as a hall with about 3.3 s of decay.
 - Holding MEDIA also gives the PITCH attenuverter a second role: the scale of the random pitches.
 - Updating from version 1 keeps your reverb settings. The diffusion value is converted so that it sounds the same, and ducking starts off.
+
+With MEDIA released, the controls work as on stock Beads. "Changed" marks the differences:
+
+![The Beads panel with notes on every control for the grains](manual/grains.png)
 
 ## Random pitches in tune
 
@@ -70,7 +78,9 @@ With nothing patched into the PITCH CV input, the PITCH attenuverter sets how fa
 
 ## Delay mode
 
-Turn SIZE fully clockwise for about a second and a half, as on stock Beads.
+Turn SIZE fully clockwise for about a second and a half, as on stock Beads. "Changed" marks what differs from there:
+
+![The Beads panel with notes on every control in delay mode](manual/delay.png)
 
 | Control | Without a clock | With a clock |
 |---|---|---|
@@ -134,4 +144,5 @@ make -f beads/makefile wav_check
 - Beads, its bootloader and its audio update format are by Émilie Gillet, Mutable Instruments.
 - The reverb draws on A. Coppola's rotation-based matrices for feedback delay networks, and on the stretched allpass spring model of V. Välimäki, J. Parker and J. Abel. References are in the source.
 - The code is under the MIT license, like the rest of Mutable Instruments' STM32 projects.
+- The panel drawings in [`manual`](manual) follow the layout of the original hardware files, and are under the same licence, cc-by-sa 3.0. [`build_manual.py`](manual/build_manual.py) draws them and the PDF.
 - This firmware is not affiliated with or endorsed by Mutable Instruments.
