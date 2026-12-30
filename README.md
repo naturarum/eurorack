@@ -1,4 +1,4 @@
-**This fork:** [Beads with a morphing reverb](beads/README.md) is unofficial Beads firmware. It replaces the plate reverb with one that moves from room through hall to spring, with all its settings on the panel, and installs by audio. ([Manual](beads/manual/beads_manual.pdf), [release](https://github.com/naturarum/eurorack/releases/tag/beads-reverb-v2))
+**This fork:** [Beads with a morphing reverb](beads/README.md) is unofficial Beads firmware. It replaces the plate reverb with one that moves from room through hall to spring, with all its settings on the panel, and installs by audio. ([Manual](beads/manual/beads_manual.pdf), [release](https://github.com/naturarum/eurorack/releases/tag/beads-reverb-v4))
 
 ---
 

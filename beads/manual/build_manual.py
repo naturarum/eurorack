@@ -700,9 +700,8 @@ removed to make room for the reverb.</li>
 the processor load. Perform with one that doesn&rsquo;t.</li>
 </ul></div>
 </div>
-<p class="credit">This guide describes the source code as of 27 December 2026,
-which is newer than the version 2 release. Files and source:
-github.com/naturarum/eurorack. Beads was designed by &Eacute;milie Gillet, and the
+<p class="credit">This guide describes version 4, of December 2026. Files and
+source: github.com/naturarum/eurorack. Beads was designed by &Eacute;milie Gillet, and the
 panel drawings follow the layout of the original hardware files (cc-by-sa 3.0).
 Unofficial firmware, not affiliated with or endorsed by Mutable
 Instruments.</p>

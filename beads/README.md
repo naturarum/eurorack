@@ -1,10 +1,10 @@
 # Beads with a morphing reverb
 
-Unofficial firmware for Mutable Instruments Beads. The grains sound as on stock Beads, and their random pitches can be kept in tune. The built-in plate reverb is replaced by one whose character moves continuously from room through hall to spring, and all its settings can be changed from the panel. Version 2 adds a stereo input to the reverb, ducking, a diffusion control that does something across its whole range, and a delay mode with clearer controls.
+Unofficial firmware for Mutable Instruments Beads. The grains sound as on stock Beads, and their random pitches can be kept in tune. The built-in plate reverb is replaced by one whose character moves continuously from room through hall to spring, and all its settings can be changed from the panel. Version 4 is the current one: 32 grains at every quality, random pitches in tune, dense clouds that stay loud, and a fuller reverb.
 
 **[Manual (PDF, 4 pages)](manual/beads_manual.pdf)**: the panel with notes on every control, for the reverb, the grains and the delay, plus the lights and button combinations.
 
-So far it has been tested on one module. Versions 1 and 2 are on the [release page](https://github.com/naturarum/eurorack/releases). What is marked "since version 2" below is newer than that. The manual covers it too, but for now you have to [build it](#building).
+So far it has been tested on one module. All the versions are on the [release page](https://github.com/naturarum/eurorack/releases), except version 3: it added a reverb-only start mode, and was withdrawn.
 
 ## What changed
 
@@ -15,12 +15,12 @@ So far it has been tested on one module. Versions 1 and 2 are on the [release pa
   - Early reflections and input diffusers sit in front of the network.
   - **Stereo input** (version 2). The left and right sides feed different lines, so grains panned left ring out on the left first. With a single input patched, Beads already copies it to both sides, and the reverb sounds as it did in version 1.
   - **Ducking** (version 2). The tail dips while the input is loud and comes back when it gets quiet.
-  - **Full version at the top quality** (since version 2). There the reverb runs at 48 kHz, with six early reflections per side and three long diffusers. The decay times are the same as in version 2, and the top end is more open, except on the spring.
+  - **Full version at the top quality** (version 4). There the reverb runs at 48 kHz, with six early reflections per side and three long diffusers. The decay times are the same as in version 2, and the top end is more open, except on the spring.
   - **Lighter elsewhere** (version 2). At the three other qualities, the reverb has four early reflections and two long diffusers. The tape quality also runs at 48 kHz: there the reverb runs at half that rate, between halfband filters, and keeps everything up to about 10 kHz, so TONE stops brightening at about 70%. The 32 kHz and lo-fi qualities run it at their own rate.
   - **REVERB fully down** skips the reverb once its tail has faded.
-- **Random pitches in tune** (since version 2). The random transposition of the grains can snap to octaves, fifths or a scale. See below.
-- **32 grains at every quality, as on stock Beads** (since version 2). Version 2 had to stop at 28 at the top quality to make room for the reverb. The grains are now computed with the processor's 16-bit instructions there, in about half the time ([`dsp/grain_kernel.h`](dsp/grain_kernel.h)). They sound the same.
-- **Dense clouds no longer go quiet** (since version 2). On stock Beads, large and dense grains with a slow attack are replaced before they have faded in, and the output drops. Such grains are now made shorter, so that they fade in on time. Grains with a fast attack don't change.
+- **Random pitches in tune** (version 4). The random transposition of the grains can snap to octaves, fifths or a scale. See below.
+- **32 grains at every quality, as on stock Beads** (version 4). Version 2 had to stop at 28 at the top quality to make room for the reverb. The grains are now computed with the processor's 16-bit instructions there, in about half the time ([`dsp/grain_kernel.h`](dsp/grain_kernel.h)). They sound the same.
+- **Dense clouds no longer go quiet** (version 4). On stock Beads, large and dense grains with a slow attack are replaced before they have faded in, and the output drops. Such grains are now made shorter, so that they fade in on time. Grains with a fast attack don't change.
 - **A clearer delay mode** (version 2): TIME sets the delay time, DENSITY picks a pattern of taps, and the SEED light flashes on every repeat. See below.
 - **Synth mode is removed.** With nothing patched into the inputs, Beads no longer switches to its wavetable synth. This frees flash and CPU time for the reverb.
 - **Everything else is stock.** That covers the sound of each grain, the looper, CV, calibration and the saved buffer.
@@ -101,7 +101,7 @@ Turn SIZE fully clockwise for about a second and a half, as on stock Beads. "Cha
 
 No programmer needed. Your calibration, settings and saved buffer are kept.
 
-1. Download `beads_reverb_v2.wav` from the [release page](https://github.com/naturarum/eurorack/releases/tag/beads-reverb-v2).
+1. Download `beads_reverb_v4.wav` from the [release page](https://github.com/naturarum/eurorack/releases/tag/beads-reverb-v4).
 2. Patch your computer's audio output into **IN L**, and turn **TIME** fully counterclockwise. In update mode, TIME sets the input gain.
 3. Hold **FREEZE** while you power the case on. FREEZE and SEED start blinking alternately.
 
